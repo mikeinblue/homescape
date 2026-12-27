@@ -14,6 +14,7 @@ import { localDomain, toggleLocal } from '@/model/localDevices'
 import { CATALOG, isLightKind, sizeOf, SOLAR_LIGHT } from '@/model/catalog'
 import { backOnWall, doorSides, HALF_WALL_H, isAperture, isOutdoor, openingOnHalfWall, snap, wallSnap } from '@/model/geometry'
 import { activeLevel, useLayout } from '@/model/layoutStore'
+import { stairsRise } from '@/model/levels'
 import { usePlacement } from '@/model/placement'
 import { APPLIANCE_STACK, checkItem, FREE_SNAP, FREESTANDING, isWallMounted, snapsToWall, STACKABLE, surfaceAt, wallTop } from '@/model/rules'
 import { stairsWallRuns } from '@/model/stairs'
@@ -100,14 +101,21 @@ function ItemNodeImpl({ item, entity, related, night, levelId, still = false, dr
   const fixed = item.kind === 'window' && Boolean(item.fixed)
   const double = item.kind === 'window' && !fixed && Boolean(item.double)
   const { len, drawers, top, body, fedAt, shape, variant, cover, len2, led, ledEntity, intensity, mount, beam, sink, dishwasher, walls, tilt, powerSource } = item
+  // Stairs rise from this level's floor to the floor of the level above: custom storey heights and elevation gaps other
+  // than 1 (model/levels.ts > stairsRise)
+  const rise = useLayout((s) => {
+    if (item.kind !== 'stairs' || !s.layout) return undefined
+    const lv = s.layout.levels.find((l) => l.id === levelId)
+    return lv ? stairsRise(s.layout.levels, lv) : undefined
+  })
   // Built-in sink of the kitchen counter (model/counter.ts): in the middle unless there is a separate sink next to it
   const sinkAt = useLayout((s) => (item.kind === 'kitchenCounter' ? (counterSink(lvOf(s)?.items ?? [], item) ?? undefined) : undefined))
   // A doorless opening in a half wall is as high as the wall
   const halfOpening = useLayout((s) => item.kind === 'door' && item.variant === 'opening' && openingOnHalfWall(item, lvOf(s)?.rooms ?? []))
   const openingHeight = halfOpening ? HALF_WALL_H : len2
   const opts = useMemo(
-    () => ({ len, drawers, top, body, fedAt, shape, variant, cover, len2: openingHeight, led, ledEntity, intensity, mount, beam, sinkAt, sink, dishwasher, walls, tilt, powerSource }),
-    [len, drawers, top, body, fedAt, shape, variant, cover, openingHeight, led, ledEntity, intensity, mount, beam, sinkAt, sink, dishwasher, walls, tilt, powerSource],
+    () => ({ len, drawers, top, body, fedAt, shape, variant, cover, len2: openingHeight, led, ledEntity, intensity, mount, beam, sinkAt, sink, dishwasher, walls, tilt, powerSource, rise }),
+    [len, drawers, top, body, fedAt, shape, variant, cover, openingHeight, led, ledEntity, intensity, mount, beam, sinkAt, sink, dishwasher, walls, tilt, powerSource, rise],
   )
   useCursor(hover && interactive && !busy())
   // If the quick on/off pill opens on this item, it is placed by this group's body (scene/QuickAnchor.tsx)

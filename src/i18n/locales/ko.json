@@ -31,6 +31,8 @@
  "A virtual boundary was not matched to a complete shared wall.": "전체 공유 벽과 일치하지 않는 가상 경계가 있습니다.",
  "About Homescape and how to install it": "Homescape 소개와 설치 방법",
  "AC outdoor unit": "에어컨 실외기",
+ "Storey height": "층고",
+ "Storey height: distance from this floor to the floor above": "층고: 이 층 바닥에서 위층 바닥까지의 거리",
  "action|Lock": "잠그기",
  "action|Open": "열기",
  "Activity": "활동",

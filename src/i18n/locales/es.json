@@ -31,6 +31,8 @@
  "A virtual boundary was not matched to a complete shared wall.": "Un límite virtual no coincide con una pared compartida completa.",
  "About Homescape and how to install it": "Sobre Homescape y cómo instalarlo",
  "AC outdoor unit": "Unidad exterior de A/A",
+ "Storey height": "Altura de planta",
+ "Storey height: distance from this floor to the floor above": "Altura de planta: distancia de este suelo al suelo de arriba",
  "action|Lock": "Bloquear",
  "action|Open": "Abrir",
  "Activity": "Actividad",

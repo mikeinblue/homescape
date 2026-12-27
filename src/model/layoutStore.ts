@@ -38,7 +38,7 @@ export interface HomeEntry {
 }
 
 /** Height between levels (wall 2.6 + slab 0.2): lower levels are drawn this far down in the scene. */
-export const FLOOR_H = 2.8
+export { FLOOR_H } from './levels'
 
 /** Rooms and items picked by area select (for bulk delete; not persisted). */
 export interface MultiSelection {
@@ -209,6 +209,8 @@ interface LayoutState {
   addLevel: (opts?: { below?: boolean; copyRooms?: boolean }) => string | null
   setLevel: (id: string) => void
   renameLevel: (id: string, name: string) => void
+  /** Storey height of a level in metres (Level.height); null / the default 2.8 m removes the field. */
+  setLevelHeight: (id: string, height: number | null) => void
   /** Compass direction of the top of the plan (degrees, 0 north): the sun's angle relative to the house (Layout.up). */
   setBearing: (deg: number) => void
   /** Makes the home a flat on this building floor, or a house again with null (Layout.apartment; one undo step). */
@@ -596,6 +598,31 @@ export const useLayout = create<LayoutState>()(
           const { layout, past } = get()
           if (!layout || !name.trim()) return
           set({ layout: { ...layout, levels: layout.levels.map((l) => (l.id === id ? { ...l, name: name.trim() } : l)) }, past: [...past, layout].slice(-HISTORY), future: [] })
+        },
+        setLevelHeight: (id, height) => {
+          const { layout, past } = get()
+          if (!layout) return
+          const lv = layout.levels.find((l) => l.id === id)
+          if (!lv) return
+          // 2.8 m (or no usable value) is the default: store no height, so old plans stay untouched
+          const h = height != null && Number.isFinite(height) && height > 0 ? Math.round(height * 100) / 100 : null
+          const next = h == null || Math.abs(h - 2.8) < 0.005 ? null : h
+          if ((lv.height ?? null) === next) return
+          set({
+            layout: {
+              ...layout,
+              levels: layout.levels.map((l) => {
+                if (l.id !== id) return l
+                if (next == null) {
+                  const { height: _h, ...rest } = l
+                  return rest
+                }
+                return { ...l, height: next }
+              }),
+            },
+            past: [...past, layout].slice(-HISTORY),
+            future: [],
+          })
         },
         setBearing: (deg) => {
           const { layout, past } = get()

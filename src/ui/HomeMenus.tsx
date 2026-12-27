@@ -7,6 +7,7 @@ import { blockText, useSync } from '@/ha/planSync'
 import { usePlanHistory } from './planHistoryState'
 import { useHa } from '@/ha/store'
 import { activeHomeId, activeLevel, homesOf, levelName, useLayout } from '@/model/layoutStore'
+import { levelHeight } from '@/model/levels'
 import { type RoofMode, type RoofStyle, useView } from '@/scene/camera'
 import { floorNumber, t, tn } from '@/i18n'
 import { buildingBase, isApartment } from '@/model/apartment'
@@ -73,6 +74,36 @@ function NameInput({ initial, onDone }: { initial: string; onDone: (name: string
       }}
       onBlur={() => onDone(v)}
       className="min-h-9 min-w-0 flex-1 rounded-lg border border-brand bg-surface px-2 text-[13px] outline-none"
+    />
+  )
+}
+
+/** Inline storey height editing (metres, distance to the floor above): Enter or leaving the field saves, Esc cancels. */
+function HeightInput({ initial, onDone }: { initial: number; onDone: (height: number | null) => void }) {
+  const [v, setV] = useState(String(Math.round(initial * 100) / 100))
+  const commit = () => {
+    const n = Number(v.replace(',', '.'))
+    if (Number.isFinite(n) && n >= 1.5 && n <= 8) onDone(n)
+  }
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      min={1.5}
+      max={8}
+      step={0.1}
+      value={v}
+      onChange={(e) => setV(e.target.value)}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') {
+          commit()
+          ;(e.target as HTMLInputElement).blur()
+        }
+        if (e.key === 'Escape') onDone(null)
+      }}
+      onBlur={commit}
+      className="h-8 w-[76px] rounded-lg border border-brand bg-surface px-2 text-[12.5px] outline-none"
     />
   )
 }
@@ -304,14 +335,26 @@ export function FloorSwitcher() {
           <p className="px-2 pb-1 pt-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-ink-3">{t('Floors')}</p>
           {sorted.map((l) =>
             editing === l.id ? (
-              <div key={l.id} className="flex items-center gap-1 px-1">
-                <NameInput
-                  initial={levelName(l)}
-                  onDone={(name) => {
-                    if (name) L().renameLevel(l.id, name)
-                    setEditing(null)
-                  }}
-                />
+              <div key={l.id} className="flex flex-col gap-1 px-1">
+                <div className="flex items-center gap-1">
+                  <NameInput
+                    initial={levelName(l)}
+                    onDone={(name) => {
+                      if (name) L().renameLevel(l.id, name)
+                      setEditing(null)
+                    }}
+                  />
+                </div>
+                <label className="flex items-center gap-2 px-1 text-[11.5px] text-ink-3" title={t('Storey height: distance from this floor to the floor above')}>
+                  {t('Storey height')}
+                  <HeightInput
+                    initial={levelHeight(l)}
+                    onDone={(h) => {
+                      if (h != null) L().setLevelHeight(l.id, h)
+                    }}
+                  />
+                  m
+                </label>
               </div>
             ) : (
               <div key={l.id} className={row(l.id === active.id)}>

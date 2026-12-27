@@ -31,6 +31,8 @@
  "A virtual boundary was not matched to a complete shared wall.": "Bir sanal sınır, ortak bir duvarın tamamıyla eşleşmedi.",
  "About Homescape and how to install it": "Homescape hakkında ve nasıl kurulur",
  "AC outdoor unit": "Klima dış ünitesi",
+ "Storey height": "Kat yüksekliği",
+ "Storey height: distance from this floor to the floor above": "Kat yüksekliği: bu kattan üstteki katın zeminine mesafe",
  "action|Lock": "Kilitle",
  "action|Open": "Aç",
  "Activity": "Aktif",

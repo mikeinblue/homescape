@@ -31,6 +31,8 @@
  "A virtual boundary was not matched to a complete shared wall.": "Виртуальная граница не совпадает с целой общей стеной.",
  "About Homescape and how to install it": "О Homescape и как его установить",
  "AC outdoor unit": "Наружный блок кондиционера",
+ "Storey height": "Высота этажа",
+ "Storey height: distance from this floor to the floor above": "Высота этажа: расстояние от пола этого этажа до пола выше",
  "action|Lock": "Заблокировать",
  "action|Open": "Открыть",
  "Activity": "Активность",

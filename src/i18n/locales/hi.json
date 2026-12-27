@@ -31,6 +31,8 @@
  "A virtual boundary was not matched to a complete shared wall.": "एक वर्चुअल सीमा किसी पूरी साझा दीवार से मेल नहीं खाई।",
  "About Homescape and how to install it": "Homescape के बारे में और इसे कैसे इंस्टॉल करें",
  "AC outdoor unit": "एसी आउटडोर यूनिट",
+ "Storey height": "मंजिल ऊंचाई",
+ "Storey height: distance from this floor to the floor above": "मंजिल ऊंचाई: इस फर्श से ऊपर के फर्श तक की दूरी",
  "action|Lock": "लॉक करें",
  "action|Open": "खोलें",
  "Activity": "गतिविधि",

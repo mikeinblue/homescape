@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { SoundScape } from '@/audio/SoundScape'
 import { useHa } from '@/ha/store'
 import { activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
+import { levelY, levelYMap } from '@/model/levels'
 import { localEntity, useLocalDevices } from '@/model/localDevices'
 import { usePlacement } from '@/model/placement'
 import type { HassEntity } from '@/ha/types'
@@ -526,10 +527,11 @@ function Levels({ night }: { night: boolean }) {
   const entities = useHa((s) => s.entities)
   const local = useLocalDevices((s) => s.on)
   if (!layout || !level) return null
-  const e0 = level.elevation ?? 0
+  const ys = levelYMap(layout.levels)
+  const y0 = ys.get(level.id) ?? 0
   const shown = layout.levels.filter((l) => {
     const e = l.elevation ?? 0
-    return l.id === level.id || fps || (lower && e < e0 && e >= 0)
+    return l.id === level.id || fps || (lower && e < (level.elevation ?? 0) && e >= 0)
   })
   return (
     <>
@@ -538,7 +540,7 @@ function Levels({ night }: { night: boolean }) {
         const street = streetFloors(layout, l) * FLOOR_H
         const room = (r: Room) => <RoomMesh key={r.id} room={r} rooms={l.rooms} level={active ? undefined : l} still={!active} drop={dropFloors(layout, l, r) * FLOOR_H} />
         return (
-          <group key={l.id} name={active ? ACTIVE_LEVEL : undefined} position-y={((l.elevation ?? 0) - e0) * FLOOR_H}>
+          <group key={l.id} name={active ? ACTIVE_LEVEL : undefined} position-y={(ys.get(l.id) ?? 0) - y0}>
             {l.rooms.filter((r) => !isStreetRoom(r)).map(room)}
             <group name="street" position-y={-street}>
               {l.rooms.filter(isStreetRoom).map(room)}
@@ -573,7 +575,7 @@ function Contents() {
   const fps = useView((s) => s.fps)
   const flat = useLayout((s) => streetFloors(s.layout, activeLevel(s)))
   const apartment = useLayout((s) => isApartment(s.layout))
-  const groundY = apartment ? -flat * FLOOR_H : lower || fps ? -Math.max(0, level?.elevation ?? 0) * FLOOR_H : 0
+  const groundY = apartment ? -flat * FLOOR_H : lower || fps ? -Math.max(0, levelY(useLayout.getState().layout?.levels ?? [], level)) : 0
   const edit = useLayout((s) => s.mode === 'edit')
 
   if (!level) return null

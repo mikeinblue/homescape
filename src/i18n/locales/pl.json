@@ -31,6 +31,8 @@
  "A virtual boundary was not matched to a complete shared wall.": "Wirtualna granica nie pasuje do całej wspólnej ściany.",
  "About Homescape and how to install it": "O Homescape i jak go zainstalować",
  "AC outdoor unit": "Jednostka zewnętrzna klimatyzatora",
+ "Storey height": "Wysokość kondygnacji",
+ "Storey height: distance from this floor to the floor above": "Wysokość kondygnacji: odległość od tej podłogi do podłogi wyżej",
  "action|Lock": "Zablokuj",
  "action|Open": "Otwórz",
  "Activity": "Aktywność",
