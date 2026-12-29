@@ -9,7 +9,7 @@ import { toggle } from '@/ha/actions'
 import type { HassEntity } from '@/ha/types'
 import { roomAt } from '@/model/geometry'
 import { activeLevel, levelName, useLayout } from '@/model/layoutStore'
-import { gapBelow, levelAbove, levelBelow, stairsRise } from '@/model/levels'
+import { levelAbove, levelBelow, stairsRise } from '@/model/levels'
 import { isApartment } from '@/model/apartment'
 import { itemName, itemStateLabel } from '@/ui/Bindings'
 import { cameraApi, useView } from './camera'
@@ -271,7 +271,7 @@ function FpsRig() {
     const up = levelAbove(levels, lv)
     const down = levelBelow(levels, lv)
     const riseUp = stairsRise(levels, lv)
-    const riseDown = down ? gapBelow(levels, lv) : 0
+    const riseDown = down ? stairsRise(levels, down) : 0
     let target = 0
     for (const it of lv.items) if (it.kind === 'stairs') target = Math.max(target, stairHeight(it, s.x, s.z, riseUp) ?? 0)
     if (!target && down) for (const it of down.items) if (it.kind === 'stairs') {

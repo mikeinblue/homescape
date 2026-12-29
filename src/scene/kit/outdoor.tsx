@@ -2436,9 +2436,10 @@ export function Stairs({ v }: P) {
   const sides = wallSides({ walls: v.opts.walls })
   const W = u ? U_SIZE.len : 1
   const L = u ? U_SIZE.len2 : STAIR_L
-  const wallH = fps ? WALL_H : plan || !innerFull ? WALL_INNER_H : WALL_H
   const sB = v.opts.variant === 'uRight' ? 1 : -1
-  const rise = typeof v.opts.rise === 'number' && Number.isFinite(v.opts.rise) && v.opts.rise > 0.2 ? v.opts.rise : STAIR_H
+  const rise = v.opts.rise ?? STAIR_H
+  const full = Math.max(WALL_INNER_H, WALL_H + rise - STAIR_H)
+  const wallH = fps ? full : plan || !innerFull ? WALL_INNER_H : full
   const walls = sides.map((sx) => <Box key={sx} size={[WALL_T, wallH, L]} position={[sx * (W / 2 + WALL_T / 2), wallH / 2, 0]} material={mat(C.wall)} />)
   if (u) {
     const g = uStairsGeometry(sB, sides.includes(-sB), sides.includes(sB), rise)

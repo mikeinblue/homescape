@@ -12,6 +12,7 @@ import { mergeRooms } from './merge'
 import { edgePatch, shiftItemsWithEdge, type Edge } from './resize'
 import { uid } from './ids'
 import { buildingBase, clampFloor } from './apartment'
+import { FLOOR_H, MAX_STOREY_H, MIN_STOREY_H, usualHeight } from './levels'
 import { isSide, withWalls, type WallState } from './walls'
 import type { DashboardLayout, Item, ItemKind, Layout, Level, Rect, Room, Selection } from './types'
 
@@ -37,8 +38,7 @@ export interface HomeEntry {
   levelId?: string | null
 }
 
-/** Height between levels (wall 2.6 + slab 0.2): lower levels are drawn this far down in the scene. */
-export { FLOOR_H } from './levels'
+export { FLOOR_H }
 
 /** Rooms and items picked by area select (for bulk delete; not persisted). */
 export interface MultiSelection {
@@ -209,7 +209,7 @@ interface LayoutState {
   addLevel: (opts?: { below?: boolean; copyRooms?: boolean }) => string | null
   setLevel: (id: string) => void
   renameLevel: (id: string, name: string) => void
-  /** Storey height of a level in metres (Level.height); null / the default 2.8 m removes the field. */
+  /** Storey height of a level in metres (Level.height, model/levels.ts); null or the usual height (2.8 m) removes it. One undo step. */
   setLevelHeight: (id: string, height: number | null) => void
   /** Compass direction of the top of the plan (degrees, 0 north): the sun's angle relative to the house (Layout.up). */
   setBearing: (deg: number) => void
@@ -604,9 +604,9 @@ export const useLayout = create<LayoutState>()(
           if (!layout) return
           const lv = layout.levels.find((l) => l.id === id)
           if (!lv) return
-          // 2.8 m (or no usable value) is the default: store no height, so old plans stay untouched
-          const h = height != null && Number.isFinite(height) && height > 0 ? Math.round(height * 100) / 100 : null
-          const next = h == null || Math.abs(h - 2.8) < 0.005 ? null : h
+          // The usual height (or no usable value) stores nothing, so old plans stay untouched
+          const h = height != null && Number.isFinite(height) ? Math.round(Math.min(MAX_STOREY_H, Math.max(MIN_STOREY_H, height)) * 1000) / 1000 : null
+          const next = h == null || Math.abs(h - usualHeight(layout.levels, lv)) < 0.005 ? null : h
           if ((lv.height ?? null) === next) return
           set({
             layout: {

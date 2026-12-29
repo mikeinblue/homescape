@@ -2,9 +2,9 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { isApartment } from '@/model/apartment'
-import { isOutdoor } from '@/model/geometry'
-import { activeHomeId, activeLevel, FLOOR_H, useLayout } from '@/model/layoutStore'
-import { levelYMap } from '@/model/levels'
+import { isOutdoor, WALL_H } from '@/model/geometry'
+import { activeHomeId, activeLevel, useLayout } from '@/model/layoutStore'
+import { levelY, storeyWallHeight } from '@/model/levels'
 import type { Level } from '@/model/types'
 import { cameraApi, roofView, useView } from './camera'
 import { markShadows } from './frame'
@@ -53,7 +53,7 @@ function sigOf(levels: Level[]) {
 interface Entry {
   id: string
   elevation: number
-  /** Floor height of the level in the scene (model/levels.ts; custom storey heights) */
+  /** Height it is drawn at: the level's floor, higher when the storey is higher than the walls the roof is built for */
   y: number
   geo: RoofGeo
   top: THREE.MeshStandardMaterial
@@ -72,7 +72,6 @@ export function Roofs() {
   const style = useView((s) => s.roofStyle[homeId] ?? 'tile')
   const entries = useMemo<Entry[]>(() => {
     const all = useLayout.getState().layout?.levels ?? []
-    const ys = levelYMap(all)
     const levels = all.filter((l) => (l.elevation ?? 0) >= 0)
     const flat = style === 'concrete'
     return levels.flatMap((l) => {
@@ -86,7 +85,7 @@ export function Roofs() {
       const top = new THREE.MeshStandardMaterial({ color: flat ? SLAB : ROOF, roughness: flat ? 0.95 : 0.82, flatShading: true, transparent: true })
       const trim = new THREE.MeshStandardMaterial({ color: flat ? PARAPET : TRIM, roughness: flat ? 0.9 : 0.7, transparent: true, side: THREE.DoubleSide })
       const brick = new THREE.MeshStandardMaterial({ color: BRICK, roughness: 0.9, transparent: true })
-      return [{ id: l.id, elevation: e, y: ys.get(l.id) ?? e * FLOOR_H, geo, top, trim, brick, base: flat ? SLAB : ROOF, trimBase: flat ? PARAPET : TRIM }]
+      return [{ id: l.id, elevation: e, y: levelY(all, l) + storeyWallHeight(l) - WALL_H, geo, top, trim, brick, base: flat ? SLAB : ROOF, trimBase: flat ? PARAPET : TRIM }]
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, style])
@@ -113,9 +112,8 @@ export function Roofs() {
   const focus = useView((s) => s.focus)
   // A flat (apartment mode) has no roof: the roofs stay lifted and hidden, the walls are never "covered"
   const flat = useLayout((s) => isApartment(s.layout))
-  const levelsAll = useLayout((s) => s.layout?.levels)
   const e0 = level?.elevation ?? 0
-  const y0 = level && levelsAll ? (levelYMap(levelsAll).get(level.id) ?? e0 * FLOOR_H) : 0
+  const y0 = useLayout((s) => levelY(s.layout?.levels ?? [], activeLevel(s)))
   const groups = useRef(new Map<string, THREE.Group>())
   const alpha = useRef(new Map<string, number>())
   const near = useRef(false)
@@ -149,7 +147,7 @@ export function Roofs() {
       roofView.alpha[en.id] = a
       if (a0 !== a) changing = true
       g.visible = a > 0.01
-      g.position.y = (en.y - y0) + (1 - ease(a)) * 2.5
+      g.position.y = en.y - y0 + (1 - ease(a)) * 2.5
       en.top.opacity = en.trim.opacity = en.brick.opacity = ease(a)
       if (en.elevation === e0 && a > 0.5) covered = true
     }

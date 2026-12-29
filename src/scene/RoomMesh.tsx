@@ -6,7 +6,7 @@ import { HALF_WALL_H, inRoom, isOutdoor, rectBounds, rectsOf, runOpenings, shift
 import { useHa } from '@/ha/store'
 import { t } from '@/i18n'
 import { activeLevel, useLayout } from '@/model/layoutStore'
-import { gapBelow, levelBelow, runWallHeight } from '@/model/levels'
+import { roomWallHeight, runWallHeight, slabBand } from '@/model/levels'
 import { usePlacement } from '@/model/placement'
 import { magnetRoom, overlapsRoom } from '@/model/rules'
 import type { FloorMaterial, Layout, Level, Rect, Room } from '@/model/types'
@@ -42,10 +42,12 @@ interface Piece {
   y1: number
 }
 
-function pieces(s0: number, s1: number, openings: Opening[], top = WALL_H): Piece[] {
+function pieces(s0: number, s1: number, all: Opening[], top: number): Piece[] {
   const out: Piece[] = []
   let cursor = s0
-  for (const op of [...openings].sort((a, b) => a.a0 - b.a0)) {
+  // An opening up to the usual ceiling leaves no wall above it, however high the ceiling is
+  const openings = all.map((op) => (op.y1 > WALL_H - 0.005 ? { ...op, y1: Math.max(op.y1, top) } : op))
+  for (const op of openings.sort((a, b) => a.a0 - b.a0)) {
     const o0 = Math.max(op.a0, s0)
     const o1 = Math.min(op.a1, s1)
     if (o1 - o0 < 0.01) continue
@@ -58,8 +60,8 @@ function pieces(s0: number, s1: number, openings: Opening[], top = WALL_H): Piec
   return out
 }
 
-/** A wall run and the openings in it (passed to RoomMesh as a text signature). full: wall height above the floor. */
-type RunData = WallRun & { openings: Opening[]; full?: number }
+/** A wall run and the openings in it (passed to RoomMesh as a text signature). full: wall height above the floor (model/levels.ts). */
+type RunData = WallRun & { openings: Opening[]; full: number }
 
 /**
  * A wall stops clicks and hover: objects behind a visible wall cannot be selected. R3F only dispatches the ray among
@@ -90,7 +92,7 @@ const pickedWallMat = mat(C.brandLight)
  */
 function Wall({ run, interior, plan, innerFull, still, fps, roomId, picked }: { run: RunData; interior: boolean; plan: boolean; innerFull: boolean; still?: boolean; fps?: boolean; roomId: string; picked: boolean }) {
   const refs = useRef<(THREE.Mesh | null)[]>([])
-  const full = run.full ?? WALL_H
+  const full = run.full
   const h = useRef(full)
   const { horizontal, side, line, a0, a1, cx, cz, openings } = run
   // The wall is centered on the room boundary: an exterior wall has full thickness (half of it outside), a shared interior
@@ -452,14 +454,16 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
     return JSON.stringify(stairwellsOf(s.layout.levels, l).filter((w) => hit(w.r)))
   })
   const wells = useMemo(() => JSON.parse(wellSig) as Stairwell[], [wellSig])
-  // Whether a floor is below: a band between floors under the exterior walls (the lower floor's wall ends WALL_H above
-  // its floor, the upper floor starts at its own height, which left a visible gap). Its height is the storey height of
-  // the level below (model/levels.ts), so custom storey heights and elevation gaps other than 1 fill correctly.
-  const band = useLayout((s) => {
+  // The room as the plan has it, and its floor: its heights come from there (model/levels.ts)
+  const inPlan = <T,>(s: ReturnType<typeof useLayout.getState>, read: (levels: Level[], l: Level, me: Room) => T, none: T) => {
     const l = fixed ?? activeLevel(s)
-    if (!l || !s.layout || !levelBelow(s.layout.levels, l)) return 0
-    return Math.max(0, gapBelow(s.layout.levels, l) - WALL_H + 0.01)
-  })
+    const me = l?.rooms.find((r) => r.id === room.id)
+    return l && me && s.layout ? read(s.layout.levels, l, me) : none
+  }
+  // A floor below: a band under the exterior walls closes the slab (the lower floor's walls end below this floor, which left
+  // a visible gap)
+  const band = useLayout((s) => inPlan(s, slabBand, 0))
+  const ceiling = useLayout((s) => inPlan(s, roomWallHeight, WALL_H))
   const ceilSig = useLayout((s) => (stairwell ? JSON.stringify(ceilingHoles(fixed ?? activeLevel(s)!)) : '[]'))
   const ceilHoles = useMemo(() => JSON.parse(ceilSig) as Rect[], [ceilSig])
   // Wall runs and openings are selected by text signature: walls are not rebuilt while other items are dragged.
@@ -467,7 +471,7 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
     const l = fixed ?? activeLevel(s)
     if (!l) return '[]'
     const me = l.rooms.find((r) => r.id === room.id) ?? room
-    return JSON.stringify(wallRuns(me, wallNeighbors(l, me, s.layout), 'walls', true).map((r) => ({ ...r, openings: runOpenings(r, l.items), full: runWallHeight(s.layout!.levels, l, me.id, r.neighbor) })))
+    return JSON.stringify(wallRuns(me, wallNeighbors(l, me, s.layout), 'walls', true).map((r) => ({ ...r, openings: runOpenings(r, l.items), full: s.layout ? runWallHeight(s.layout.levels, l, me, r.neighbor) : WALL_H })))
   })
   const runs = useMemo(() => JSON.parse(sig) as RunData[], [sig])
   // The selected wall (Inspector > WallEdit) as this room's key of it: the wall between two rooms lights up on both sides
@@ -531,7 +535,7 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
   useEffect(() => () => road?.tex.dispose(), [road])
   // The selection line of an outdoor area follows all edges (its runs are only the edges facing open space)
   // (an indoor room with walls left out too: the outline does not break at the open walls)
-  const edges = useMemo(() => (outdoor || room.open?.length ? wallRuns(room, [], 'edges').map((r) => ({ ...r, openings: [] })) : null), [outdoor, room])
+  const edges = useMemo(() => (outdoor || room.open?.length ? wallRuns(room, [], 'edges').map((r) => ({ ...r, openings: [], full: WALL_H })) : null), [outdoor, room])
   const drag = useRef<{ x: number; z: number; bx: number; bz: number; sx: number; sy: number; started: boolean; blocked: boolean } | null>(null)
 
   /*
@@ -670,7 +674,7 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
           (ceilHoles.length ? subtractRects(r, ceilHoles) : [r]).map((q, k) => {
             const grow = q === r ? 0.04 : 0
             return (
-              <mesh key={`c${i}-${k}`} position={[q.x + q.w / 2, WALL_H + 0.001 * i, q.z + q.d / 2]} rotation-x={Math.PI / 2} material={ceilingMat}>
+              <mesh key={`c${i}-${k}`} position={[q.x + q.w / 2, ceiling + 0.001 * i, q.z + q.d / 2]} rotation-x={Math.PI / 2} material={ceilingMat}>
                 <planeGeometry args={[q.w + grow, q.d + grow]} />
               </mesh>
             )
@@ -680,7 +684,7 @@ export function RoomMesh({ room, level: fixed, still: stillProp, drop = 0 }: { r
       {fps &&
         !outdoor &&
         rects.map((r, i) => (
-          <mesh key={`s${i}`} geometry={unitBox} material={roofShadowMat} position={[r.x + r.w / 2, WALL_H + ROOF_T / 2, r.z + r.d / 2]} scale={[r.w + WALL_T, ROOF_T, r.d + WALL_T]} castShadow raycast={noRaycast} />
+          <mesh key={`s${i}`} geometry={unitBox} material={roofShadowMat} position={[r.x + r.w / 2, ceiling + ROOF_T / 2, r.z + r.d / 2]} scale={[r.w + WALL_T, ROOF_T, r.d + WALL_T]} castShadow raycast={noRaycast} />
         ))}
     </group>
   )
